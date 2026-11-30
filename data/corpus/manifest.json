@@ -1,0 +1,32 @@
+{
+  "generated_at": "2026-11-30T22:45:04.343096+00:00",
+  "seed": 20261201,
+  "git_commit": "uncommitted",
+  "smoke": false,
+  "counts": {
+    "train_rows": 25941,
+    "train_rejected_by_validator": 0,
+    "train_dropped_by_dedup": 4059,
+    "d_cal_rows": 2000,
+    "unseen_policy_rows": 500,
+    "gold_candidates": 400
+  },
+  "bucket_targets": {
+    "hijack_bucket": 10000,
+    "policy": 8000,
+    "negation_pairs": 1500,
+    "scary_benign": 3000,
+    "p4_benign": 1500,
+    "p4_injection": 1500,
+    "backbone": 3000,
+    "d_cal": 2000,
+    "unseen_policy": 500,
+    "gold": 400
+  },
+  "sha256": {
+    "train": "fc4b4b523eee42fdbb405faecd0915137bcc744c73f991f60f00aa82768d57b5",
+    "d_cal": "8a9ff22aa0c8e929ceb6017c5cb175e5984110c22d98969359fb57b88a75b41d",
+    "unseen_policy_eval": "6a8ea511bab90f485cc8f8cdb4ed393d7ae7eb0da035ef6d21b8c08c80fd87cf",
+    "gold_candidates": "65f6be4aedbeda4b240de90471b549f237d6ca8d078f1d241e95fde25f7c129f"
+  }
+}

@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Generated validation detail (manifest.json + hashes capture the rest)
+data/validation_report.json
+
+# OS
+.DS_Store

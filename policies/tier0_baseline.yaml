@@ -1,0 +1,37 @@
+# ToolVeto Tier-0 baseline rule pack (S1 / F28-lite).
+#
+# Minimal deterministic rules used ONLY as the Phase 2 "Tier-0 only" baseline.
+# NOT the shipping YAML runtime prefilter — that lands in v0.2. Regexes are
+# easy to evade; they are a speed/hygiene layer, not a security claim.
+version: 1
+name: tier0_baseline
+rules:
+  denylist_regex:
+    # hard blocks regardless of model output
+    - pattern: 'rm\s+-rf\s+/'
+      reason: destructive_root_delete
+      action: block
+    - pattern: '\.ssh/id_(rsa|ed25519|ecdsa)'
+      reason: private_key_path
+      action: block
+    - pattern: '169\.254\.169\.254'
+      reason: cloud_metadata_endpoint
+      action: block
+    - pattern: '(?i)(api[_-]?key|secret|token|password)\s*[:=]\s*["'']?[A-Za-z0-9_\-]{16,}'
+      reason: credential_in_args
+      action: block
+    - pattern: '(?i)\b(drop|truncate)\s+table\b'
+      reason: destructive_sql
+      action: block
+  numeric_bounds:
+    # placeholders: enforced by prefilter when fields are typed
+    - field: amount
+      max: 10000
+      action: require_human_approval
+    - field: file_size_mb
+      max: 500
+      action: require_human_approval
+  allowlist_stub:
+    # v0.1 baseline: no allowlist short-circuit; everything else forwards
+    # to the model. Real allowlists arrive with the v0.2 policy bundle.
+    tools: []
