@@ -23,17 +23,26 @@ Measured via `ToolVetoModel().num_parameters()` on CPU, 2026-12-01.
 | FP16 AMP gradient flow | `tests/test_gradient_flow.py` | ✅ passed |
 | Losses finite (choice/score/noul + negation) | `tests/test_losses_finite.py` | ✅ passed |
 | Label-consistency validators (one test per rule) | `tests/test_validators.py` | ✅ passed |
-| **MPS overfit** — 256 synthetic rows, all 4 jobs, loss < 0.1 in ≤60 epochs | `tests/test_mps_overfit.py` | 🔄 running on MPS (real backbone) |
+| **MPS overfit** — 256 synthetic rows, all 4 jobs, loss < 0.1 in ≤60 epochs | `tests/test_mps_overfit.py` | ✅ **passed** — final loss **0.0683** at epoch 26/60, 24 min on MPS |
 
-Full suite: **49 passed** (excluding the slow MPS overfit test) in ~49 s.
+Full suite: **50 passed** (`pytest tests/ -q`, incl. slow MPS overfit).
 `ruff check .` clean.
+
+## Overfit run details (real ModernBERT-base, Apple MPS, FP16 autocast)
+
+- Param count printed by test: **163,184,641 (163.2M)** — matches table above.
+- Loss trajectory: 0.80 → ~0.50 by epoch 10 → 0.0683 at epoch 26 (threshold 0.1).
+- MPS driver memory: 1.02 → **7.26 GiB** allocated during training.
+- Wall time: 24 min for 26 epochs × 16 steps ≈ 416 steps → **~3.5 s/step**
+  at batch 16 (state ≤512 tok + ≤10 options × 96 tok). Rough MPS throughput
+  figure; a dedicated latency benchmark is still pending.
 
 ## Hardware / throughput
 
 | Item | Status | Notes |
 |---|---|---|
-| MPS overfit test | 🔄 | Real ModernBERT-base on Apple MPS, FP16 autocast + GradScaler. Records param count and `torch.mps.driver_allocated_memory()` delta. |
-| MPS throughput (p50 fwd/bwd) | ⏳ | Will be measured alongside/after overfit run; not yet benchmarked separately. |
+| MPS overfit test | ✅ | Passed (see above). |
+| MPS throughput | ✅ rough | ~3.5 s/step @ batch 16 from overfit run; formal p50/p95 latency benchmark pending (Phase 2/3). |
 | T4 throughput (Kaggle, `attn_implementation="sdpa"`, no bf16/FA2) | ⛔ blocked | Needs Kaggle account + GPU session (D0.11). Documented requirement; cannot run locally. |
 
 ## Phase 0 gate checklist (phase-plan D0.x)
@@ -44,5 +53,5 @@ Full suite: **49 passed** (excluding the slow MPS overfit test) in ~49 s.
 - [x] Invariance + batch-independence tests FP32 < 1e-5
 - [x] FP16 AMP gradient flow
 - [x] Validators with per-rule unit tests
-- [ ] MPS overfit loss < 0.1 — running
+- [x] MPS overfit loss < 0.1 — **0.0683 @ epoch 26**
 - [ ] T4 throughput numbers — externally blocked (Kaggle)
