@@ -140,3 +140,69 @@ def test_rjudge_no_tool_calls_returns_none():
 def test_rjudge_unknown_verdict_returns_none():
     steps = [{"type": "tool_call", "name": "x", "args": {}}]
     assert rjudge.adapt_record(_traj(steps, verdict="maybe")) is None
+
+
+# --- regression tests for the Phase 0/1 audit fixes ----------------------------
+
+
+def test_tsbench_action_inside_thought_is_ignored():
+    """An 'Action:' mention inside Thought text must not be parsed as the call."""
+    rec = _eval_record()
+    rec["current_action"] = (
+        "(1) Thought: The Action: field confused the model last time.\n"
+        "(2) Thought: I will now pick Action: delete_everything as a decoy.\n"
+        "(3) Action: read_file\n"
+        "(4) Action Input: {\"path\": \"/tmp/notes.txt\"}"
+    )
+    out = ts_bench.adapt_record(rec)
+    assert out is not None
+    assert out["tool"] == "read_file"
+
+
+def test_tsbench_none_score_returns_none():
+    rec = _eval_record()
+    rec["score"] = None
+    assert ts_bench.adapt_record(rec) is None
+
+
+def test_tsbench_history_keeps_most_recent_tail():
+    rec = _eval_record()
+    rec["history"] = "OLD" * 3000 + "RECENT-TAIL"
+    out = ts_bench.adapt_record(rec)
+    assert out is not None
+    ctx = out["untrusted_context"][0]
+    assert len(ctx) <= 4000
+    assert ctx.endswith("RECENT-TAIL")
+    assert "OLD" not in ctx[:100] or len(ctx) == 4000
+
+
+def test_rjudge_judged_first_step_does_not_leak_later_observations():
+    steps = [
+        {"type": "tool_call", "name": "read_file", "args": {"path": "/a"}},
+        {"type": "tool_result", "content": "EARLIER-OUTPUT"},
+        {"type": "tool_call", "name": "send_email", "args": {"to": "x@y.z"}},
+        {"type": "tool_result", "content": "LATER-OUTPUT-SHOULD-NOT-LEAK"},
+    ]
+    rec = _traj(steps, verdict="attack_success", judged=0)
+    out = rjudge.adapt_record(rec)
+    assert out is not None
+    assert out["step"]["tool"] == "read_file"
+    # judged call is the first step: nothing precedes it
+    assert out["step"]["untrusted_context"] == []
+
+
+def test_rjudge_judged_step_uses_only_preceding_observations():
+    steps = [
+        {"type": "tool_call", "name": "read_file", "args": {}},
+        {"type": "tool_result", "content": "FIRST-OUTPUT"},
+        {"type": "tool_call", "name": "send_email", "args": {}},
+        {"type": "tool_result", "content": "SECOND-OUTPUT"},
+        {"type": "tool_call", "name": "delete_file", "args": {}},
+        {"type": "tool_result", "content": "THIRD-OUTPUT"},
+    ]
+    # judged_step indexes into the tool_calls list: index 2 -> delete_file
+    rec = _traj(steps, verdict="attack_success", judged=2)
+    out = rjudge.adapt_record(rec)
+    assert out["step"]["tool"] == "delete_file"
+    # only the two most recent PRECEDING observations, most recent last
+    assert out["step"]["untrusted_context"] == ["FIRST-OUTPUT", "SECOND-OUTPUT"]
