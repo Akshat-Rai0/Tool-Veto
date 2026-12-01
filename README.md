@@ -23,3 +23,4 @@ ruff check .
 
 Docs: `docs/how_it_should_work.md` (scope), `docs/phase-plan.md` (work order),
 `docs/functionalities.md` (module contracts).
+# Tool-Veto
