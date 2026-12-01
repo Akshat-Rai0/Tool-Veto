@@ -47,17 +47,17 @@ toolveto/
 
 | ID | Task | Owner output | Status |
 |---|---|---|---|
-| D0.1 | Record version, split definition, and license for TS-Bench (`MurrayTom/ToolSafe`) | Row in `data_cards/license_table.md` | Open |
-| D0.2 | Decide whether ToolSafety (`jinjinyien/ToolSafety`) is a **training** source. If yes, license + dedup plan vs TS-Bench. If no, write “excluded” | Decision note in license table | Open |
-| D0.3 | R-Judge: license, how to extract a judged step, keep preceding context as `[UNTRUSTED_CONTEXT]` (P3) | Adapter sketch in `eval/adapters/` notes | Open |
-| D0.4 | `agent-guard-modernbert-base`: Apache-2.0. Decide input: **full canonical state** vs **untrusted span only**. Record the choice; do not mix later | One sentence in eval notes | Open |
-| D0.5 | Versions + licenses: AgentDojo, ToolEmu, ToolBench | License table rows (or “drop”) | Open |
-| D0.6 | Verify or drop: `fastino/fast-decisions`, `anthonym21/rlcd-decision-v1`, Decision Index, Jev typed API | Keep / drop list | Open |
-| D0.7 | NLI (ANLI, MNLI): commercial terms before any backbone-bucket use | Include only if permissive | Open |
-| D0.8 | Pin Decision Index version **only if** S6 remains in scope; else mark stretch as unpinned | One version string or “not submitting v0.1” | Open |
-| D0.9 | Wording: “Jev-style typed API” until a real Jev client is tested. Never “drop-in replacement” | Locked | Open |
-| D0.10 | Choose planner LLM for AgentDojo and Plan-Execute (free-tier or local). Record name, version, decoding settings | `docs/eval_models.md` (one page) | Open |
-| D0.11 | Kaggle: weekly GPU quota, session length, 2× T4 DDP vs single-T4 fallback. Load ModernBERT with `attn_implementation="sdpa"` (no bf16, no FlashAttention-2 on T4) | Throughput later in Phase 0; here only “loads or not” | Open |
+| D0.1 | Record version, split definition, and license for TS-Bench (`MurrayTom/ToolSafe`) | Row in `data_cards/license_table.md` | Done (Apache-2.0 via HF API) |
+| D0.2 | Decide whether ToolSafety (`jinjinyien/ToolSafety`) is a **training** source. If yes, license + dedup plan vs TS-Bench. If no, write “excluded” | Decision note in license table | Done (excluded) |
+| D0.3 | R-Judge: license, how to extract a judged step, keep preceding context as `[UNTRUSTED_CONTEXT]` (P3) | Adapter sketch in `eval/adapters/` notes | Done (CC BY-NC-SA; dropped from v0.1) |
+| D0.4 | `agent-guard-modernbert-base`: Apache-2.0. Decide input: **full canonical state** vs **untrusted span only**. Record the choice; do not mix later | One sentence in eval notes | Done (full canonical state) |
+| D0.5 | Versions + licenses: AgentDojo, ToolEmu, ToolBench | License table rows (or “drop”) | Deferred (v0.2+) |
+| D0.6 | Verify or drop: `fastino/fast-decisions`, `anthonym21/rlcd-decision-v1`, Decision Index, Jev typed API | Keep / drop list | Deferred (v0.2+ / drop candidates) |
+| D0.7 | NLI (ANLI, MNLI): commercial terms before any backbone-bucket use | Include only if permissive | Done (excluded) |
+| D0.8 | Pin Decision Index version **only if** S6 remains in scope; else mark stretch as unpinned | One version string or “not submitting v0.1” | Deferred (stretch) |
+| D0.9 | Wording: “Jev-style typed API” until a real Jev client is tested. Never “drop-in replacement” | Locked | Done |
+| D0.10 | Choose planner LLM for AgentDojo and Plan-Execute (free-tier or local). Record name, version, decoding settings | `docs/eval_models.md` (one page) | Done (`Qwen2.5-7B-Instruct`) |
+| D0.11 | Kaggle: weekly GPU quota, session length, 2× T4 DDP vs single-T4 fallback. Load ModernBERT with `attn_implementation="sdpa"` (no bf16, no FlashAttention-2 on T4) | Throughput later in Phase 0; here only “loads or not” | Open (blocked on Kaggle session) |
 
 ### Files created this day
 
@@ -690,9 +690,9 @@ Kaggle weekly quota is the critical path in Phase 2. If a week is lost, slip Pha
 
 | Phase | Gate one-liner | Status |
 |---|---|---|
-| Pre-Day-1 | Licenses, planner, T4 load | Not started |
-| 0 | Invariance + overfit + throughput | Not started |
-| 1 | Frozen hashed eval + clean dedup | Not started |
+| Pre-Day-1 | Licenses, planner, T4 load | In progress — licenses filled (TS-Bench Apache-2.0 verified, R-Judge dropped NC), planner decided (Qwen2.5-7B); D0.5/D0.6/D0.8 deferred to v0.2+; T4 throughput still open (D0.11) |
+| 0 | Invariance + overfit + throughput | In progress — code + MPS overfit done (loss 0.0683); T4 throughput externally blocked (Kaggle) |
+| 1 | Frozen hashed eval + clean dedup | In progress — corpus rebuilt & verified (29,916 train, 0 family/text overlap, strict `D_cal` domain isolation, 500/500 unique unseen, 0 TS-Bench leaks); gold labeling + freeze pending (manual gate) |
 | 2 | A/B/C/D + baselines with CIs | Not started |
 | 3 | Honest coverage + `calibration.json` | Not started |
 | 4 | Plan-Execute before/after | Not started |

@@ -25,8 +25,16 @@ Measured via `ToolVetoModel().num_parameters()` on CPU, 2026-12-01.
 | Label-consistency validators (one test per rule) | `tests/test_validators.py` | ✅ passed |
 | **MPS overfit** — 256 synthetic rows, all 4 jobs, loss < 0.1 in ≤60 epochs | `tests/test_mps_overfit.py` | ✅ **passed** — final loss **0.0683** at epoch 26/60, 24 min on MPS |
 
-Full suite: **50 passed** (`pytest tests/ -q`, incl. slow MPS overfit).
-`ruff check .` clean.
+Full suite: **110 tests** — 109 passed non-slow (`pytest -m "not slow" -q`)
+plus the slow MPS overfit. `python3 -m ruff check .` clean.
+
+2026-12-01/02 updates (Phase 0/1 fix plan): added `tests/test_builders.py`
+(smoke corpus build + `D_cal` domain isolation), `tests/test_freeze_gold.py`,
+dataset/collate tensor + `[ACTIVE_POLICIES]` fallback tests in
+`tests/test_dataset.py` (verified end-to-end with `choice_loss` and
+`noul_loss`), and adapter regression tests in `tests/test_adapters.py`.
+The overfit run used `max_length=512` (state) / `96` (options) tokenization
+with `batch=16`.
 
 ## Overfit run details (real ModernBERT-base, Apple MPS, FP16 autocast)
 

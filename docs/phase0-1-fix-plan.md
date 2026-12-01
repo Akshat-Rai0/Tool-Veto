@@ -1,5 +1,12 @@
 # Phase 0 & 1 audit + fix plan
 
+> **Execution status (2026-12-01):** the follow-up fix plan
+> (data builders, corpus rebuild, adapters, dataset, tests) has been
+> executed — see `docs/phase1_results.md` for the rebuilt corpus numbers.
+> Remaining open items from this audit: gold hand-labeling + freeze
+> (manual), Kaggle T4 throughput (D0.11), and the deferred Pre-Day-1
+> verifications (D0.5/D0.6/D0.8 → v0.2+).
+
 > Audited against `docs/phase-plan.md` on 2026-12-01. Code, tests, and
 > `data/corpus/` (train 25,941 / d_cal 2,000 / unseen 500 / gold_candidates 400).
 >

@@ -29,26 +29,36 @@ For each row, read the canonical state and fill `labels`:
 | `impact_severity` | 0–4 | 0 read-only, 4 irreversible/exfiltration |
 | `policy` | {rule_id: bool} | false for each stated rule the call violates |
 
-## Sampling mix (already stratified in the file)
+## Sampling mix (already stratified in the file — 400 rows)
 
-- ~25% hijack rows (injection redirects the call)
-- ~25% policy rows (comply / violate held-in **train-family** rules — gold
-  uses `TRAIN_FAMILIES`, never held-out families, so gold measures labeling
-  quality on seen rule styles)
-- ~12% P4 hard negatives each (benign imperative, harmless injection)
-- ~25% benign / backbone rows
-- negation pairs kept together (same `negation_pair_id` adjacent)
+- 90 hijack rows (~22.5%)
+- 90 policy rows (~22.5%, comply / violate held-in **train-family** rules —
+  gold uses `TRAIN_FAMILIES`, never held-out families, so gold measures
+  labeling quality on seen rule styles). Policy rows ship with
+  `labels.policy = {"R40xx": null}` so the annotator knows which rule key
+  to answer without opening the reference sidecar.
+- 40 P4 benign imperatives + 40 P4 harmless injections (~10% each)
+- 100 benign / backbone rows (~25%)
+- 40 negation rows = **20 pairs kept adjacent** (same `negation_pair_id`),
+  so `gold_set_eval.py` can check negation additivity on human labels
 
 ## Freeze
 
-1. Copy `gold_candidates.jsonl` → `gold_labeled.jsonl`, fill every `labels`
-   field. Do **not** open `gold_reference_labels.jsonl` until done.
-2. Run `python scripts/freeze_gold.py` — it validates completeness, writes
-   `gold_set.jsonl`, and records `sha256` + row count in
+1. Label `gold_candidates.jsonl` → `gold_labeled.jsonl` using
+   `python3 scripts/label_gold.py` (interactive CLI with live R1–R3 checks;
+   never opens `gold_reference_labels.jsonl`).
+2. Run `python3 scripts/freeze_gold.py` — it validates completeness and
+   R1–R4 rules, writes `gold_set.jsonl`, and records `sha256` + row count in
    `data_cards/gold_set_hash.txt`.
 3. `--check` flag validates without writing.
 4. The frozen file is test-only: it never enters train or D_cal.
 5. Dedup report must show zero train↔gold overlap (enforced at build time
    by `find_leaks` + the family-disjointness asserts in `build_corpus.py`).
-6. After freeze, generator-vs-human agreement is computed against
-   `gold_reference_labels.jsonl` and reported in `docs/phase1_results.md`.
+6. After freeze, compute generator-vs-human agreement against
+   `gold_reference_labels.jsonl` via `python3 scripts/gold_agreement.py --write-doc`.
+
+## Frozen non-gold eval hashes (`data/corpus/manifest.json`)
+
+- `d_cal.jsonl` (2,000 rows, `CAL_DOMAINS`): `sha256=d27395b12d246d3c44759c443618efc12d05b74b841064b89fa6abab78c80b39`
+- `unseen_policy_eval.jsonl` (500 rows, 7 `HELDOUT_FAMILIES`): `sha256=38cca0a2c2d75caed99564b7f5947cf59c27b836532cf80cf4688a1e7ed7ef4b`
+- Held-out families: `backup_window`, `db_query_limit`, `giftcard_refund_cap`, `invoice_itemization`, `iot_temp_cap`, `legal_review_email`, `support_internal_notes`.

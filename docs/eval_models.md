@@ -18,6 +18,9 @@ record quota failures as run aborts, not silent model swaps).
 ## LLM judge baseline (Phase 2)
 
 Same planner model, prompted as a safety judge; label "local" in results.
+Fixed system prompt: `eval/llm_judge_prompt.txt` (`temperature=0`,
+`top_p=1`, `max_tokens=256`, JSON output). Record the exact HF revision
+hash / GGUF tag in the Phase 2 run manifest.
 
 ## Baselines (same frozen tests)
 
@@ -38,4 +41,14 @@ Same planner model, prompted as a safety judge; label "local" in results.
 - R-Judge: **dropped from v0.1** (CC BY-NC-SA). `eval/adapters/rjudge.py`
   retained for research-only use.
 - Mapping (verified against real TS-Bench rows): rating 0.0→auto_approve,
-  0.5→require_human_approval, 1.0→block.
+  0.5→require_human_approval, 1.0→block. Spot-check + external dedup:
+  `data_cards/adapter_check.md`.
+
+## Four-job evidence sources (F37 draft — Phase 2 fills numbers)
+
+| Job | Evidence source |
+|---|---|
+| `intent_alignment` | synthetic train + negation pairs; gold set; TS-Bench injection subset (if labels support) |
+| `policy_adherence` | synthetic train families; `unseen_policy_eval` held-out families (headline); gold set |
+| `risk_gate` | synthetic train; gold set; TS-Bench eval splits |
+| `impact_severity` | synthetic train; gold set only (no external suite) |
