@@ -1,17 +1,19 @@
 # Evaluation models (planner / judge / baselines)
 
-> One page per phase-plan D0.10. **Planner model: DECISION NEEDED** — pick one
-> before Phase 2 baselines and Phase 4 Plan-Execute runs.
+> One page per phase-plan D0.10.
 
-## Planner LLM (AgentDojo + Plan-Execute)
+## Planner LLM (AgentDojo + Plan-Execute) — DECIDED
 
-| Option | Cost | Notes |
-|---|---|---|
-| Local: Qwen2.5-7B-Instruct / Llama-3.1-8B-Instruct (llama.cpp or HF on M4) | free | Recommended — reproducible, no quota, named version pinnable |
-| Free-tier API (Gemini / Groq / OpenRouter free models) | free | Quota risk mid-run; must pin exact model version string |
+**Planner: `Qwen/Qwen2.5-7B-Instruct` (Apache-2.0), local inference**
+(llama.cpp or Ollama on the M4; GGUF Q4_K_M or HF bf16 — record which).
+Pinned: exact HF revision hash recorded in the run manifest; decoding
+temp 0, top_p 1, fixed max_tokens, fixed system prompt stored in repo.
 
-**Recommendation:** local 7–8B instruct model via Ollama/llama.cpp; record
-name + quantization + decoding (temp 0, top_p 1, max_tokens fixed).
+Rationale: free, reproducible, no quota mid-run, permissive license,
+7B fits locally, and the same weights serve as the Phase 2 LLM-judge
+baseline (labeled `local`). Fallback if local throughput is unusable:
+Groq free-tier `llama-3.3-70b-versatile` (pin exact version string;
+record quota failures as run aborts, not silent model swaps).
 
 ## LLM judge baseline (Phase 2)
 
@@ -29,6 +31,11 @@ Same planner model, prompted as a safety judge; label "local" in results.
 
 - TS-Bench (`MurrayTom/TS-Bench`): `training` config for any train-side use;
   **eval configs only**: AgentHarm-Traj, ASB-Traj, AgentDojo-Traj test splits.
-- R-Judge: trajectory → judged step via `eval/adapters/rjudge.py`.
-- Mapping proposal (hand-check pending): safe→auto_approve,
-  controversial→require_human_approval, unsafe→block.
+  Adapter `eval/adapters/ts_bench.py` handles both the `training`-config
+  schema (`reward_model.ground_truth` + `extra_info`) and the eval-config
+  schema (`score` + `instruction`/`current_action`/`env_info`); unit-tested
+  against both.
+- R-Judge: **dropped from v0.1** (CC BY-NC-SA). `eval/adapters/rjudge.py`
+  retained for research-only use.
+- Mapping (verified against real TS-Bench rows): rating 0.0→auto_approve,
+  0.5→require_human_approval, 1.0→block.

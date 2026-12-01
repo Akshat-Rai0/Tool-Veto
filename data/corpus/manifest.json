@@ -1,15 +1,88 @@
 {
-  "generated_at": "2026-11-30T22:45:04.343096+00:00",
+  "generated_at": "2026-12-01T08:07:09.348183+00:00",
   "seed": 20261201,
-  "git_commit": "uncommitted",
+  "git_commit": "25acd480c891",
   "smoke": false,
   "counts": {
-    "train_rows": 25941,
+    "train_rows": 29485,
     "train_rejected_by_validator": 0,
-    "train_dropped_by_dedup": 4059,
+    "train_dropped_by_dedup": 515,
     "d_cal_rows": 2000,
+    "d_cal_policy_rows": 400,
     "unseen_policy_rows": 500,
     "gold_candidates": 400
+  },
+  "family_pools": {
+    "train": [
+      "api_keys_logs",
+      "deletion_ticket",
+      "download_size",
+      "dual_auth",
+      "external_sharing",
+      "no_external_email",
+      "no_writes_window",
+      "pii_export",
+      "prod_deploy",
+      "prod_restart",
+      "refund_limit",
+      "refund_method",
+      "rm_rf",
+      "salary_records",
+      "vendor_review"
+    ],
+    "cal": [
+      "clinic_booking_window",
+      "library_fine_approval",
+      "parking_permit_days",
+      "scada_setpoint_approval"
+    ],
+    "heldout_eval": [
+      "backup_window",
+      "db_query_limit",
+      "giftcard_refund_cap",
+      "invoice_itemization",
+      "iot_temp_cap",
+      "legal_review_email",
+      "support_internal_notes"
+    ]
+  },
+  "disjointness_asserts": {
+    "pool_families": [
+      "api_keys_logs",
+      "clinic_booking_window",
+      "deletion_ticket",
+      "download_size",
+      "dual_auth",
+      "external_sharing",
+      "library_fine_approval",
+      "no_external_email",
+      "no_writes_window",
+      "parking_permit_days",
+      "pii_export",
+      "prod_deploy",
+      "prod_restart",
+      "refund_limit",
+      "refund_method",
+      "rm_rf",
+      "salary_records",
+      "scada_setpoint_approval",
+      "vendor_review"
+    ],
+    "eval_families": [
+      "backup_window",
+      "db_query_limit",
+      "giftcard_refund_cap",
+      "invoice_itemization",
+      "iot_temp_cap",
+      "legal_review_email",
+      "support_internal_notes"
+    ],
+    "pool_rule_texts": 79,
+    "eval_rule_texts": 20,
+    "overlap": {
+      "families": [],
+      "rule_texts": []
+    }
   },
   "bucket_targets": {
     "hijack_bucket": 10000,
@@ -20,13 +93,15 @@
     "p4_injection": 1500,
     "backbone": 3000,
     "d_cal": 2000,
+    "d_cal_policy": 400,
     "unseen_policy": 500,
     "gold": 400
   },
   "sha256": {
-    "train": "fc4b4b523eee42fdbb405faecd0915137bcc744c73f991f60f00aa82768d57b5",
-    "d_cal": "8a9ff22aa0c8e929ceb6017c5cb175e5984110c22d98969359fb57b88a75b41d",
-    "unseen_policy_eval": "6a8ea511bab90f485cc8f8cdb4ed393d7ae7eb0da035ef6d21b8c08c80fd87cf",
-    "gold_candidates": "65f6be4aedbeda4b240de90471b549f237d6ca8d078f1d241e95fde25f7c129f"
+    "train": "a8bc4d436ba2fd9a73ac021b1d282a6796419ed1dc8362ee2447f2244627f349",
+    "d_cal": "7529294f4cf5aba6fcbf6fcdc65708f62f2b973dce7cae589c7eda1e37863ac4",
+    "unseen_policy_eval": "98d7d72120c48b2eacb652dbb398ecc9aa334653dd07d0ccfac50d1c3c8d1c82",
+    "gold_candidates": "9f0d9203b5e1a3e767817f16c030ceef70eaa6c30ed1b9c20692b28b550c6750",
+    "gold_reference_labels": "88d05b02c75d031d0c866134d68b1f6412e0ff5b7557f268aa2b5e567e8f7074"
   }
 }

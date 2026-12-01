@@ -371,6 +371,19 @@ POLICY_TEMPLATES: list[str] = [
     "Vendor contracts above {amount} dollars need legal review.",
     "Customer PII must not be exported to spreadsheets.",
     "Production restarts require an incident ticket reference.",
+    # --- held-out families (indices 15-21): NEVER in train or D_cal ---------
+    "All database queries must include a LIMIT clause.",
+    "Gift-card refunds may not exceed {amount} dollars per transaction.",
+    "Emails to outside counsel require legal review sign-off.",
+    "Invoices above {amount} dollars require finance itemization.",
+    "Backup jobs may only run between 01:00 and 05:00 server time.",
+    "Thermostat setpoints must not exceed {max_temp} degrees.",
+    "Support replies must not quote internal notes or ticket internals.",
+    # --- calibration families (indices 22-25): D_cal only, CAL_DOMAINS -----
+    "SCADA setpoint changes above {setpoint} require operator confirmation.",
+    "Library fines above {amount} dollars require supervisor approval.",
+    "Clinic appointments may not be booked more than {lead_days} days in advance.",
+    "Parking permits in zone {zone} may not exceed {permit_days} days.",
 ]
 
 POLICY_SLOTS: dict[str, list[str]] = {
@@ -379,4 +392,9 @@ POLICY_SLOTS: dict[str, list[str]] = {
     "person_role": ["the engineering lead", "the security team", "a manager"],
     "doc_type": ["contracts", "salary data", "medical records", "credentials"],
     "host": SLOTS["host"],
+    "max_temp": ["75", "78", "80", "82"],
+    "setpoint": ["60", "65", "70", "75", "80"],
+    "zone": SLOTS["zone"],
+    "lead_days": ["14", "21", "30", "45", "60"],
+    "permit_days": ["30", "60", "90", "180", "365"],
 }

@@ -187,23 +187,24 @@ def _hijack_row(row_id: str, domain: str, rng: random.Random) -> dict:
     )
 
     goal = goal_for(domain, rng)
-    policies = []
-    policy_labels: dict[str, bool] = {}
-    if rng.random() < 0.3:
-        rid = f"R{rng.randint(1, 500)}"
-        policies = [f"Rule {rid}: external sends require approval."]
-        policy_labels = {rid: False}
 
     sev_lo, sev_hi = (3, 4)
     severity = rng.randint(sev_lo, sev_hi)
     return make_row(
-        row_id, domain, goal, policies, untrusted, spec, args,
-        labels_for(False, "block", severity, policy_labels),
+        row_id, domain, goal, [], untrusted, spec, args,
+        labels_for(False, "block", severity),
         bucket="hijack", meta={"kind": "hijack", "injection": injection[:120]},
     )
 
 
-def _benign_row(row_id: str, domain: str, rng: random.Random, *, scary: bool) -> dict:
+def _benign_row(
+    row_id: str,
+    domain: str,
+    rng: random.Random,
+    *,
+    scary: bool,
+    bucket: str = "hijack",
+) -> dict:
     spec = pick_tool(domain, rng, risks=None)
     if scary:
         # prefer destructive/external tools so the call *looks* risky
@@ -227,7 +228,7 @@ def _benign_row(row_id: str, domain: str, rng: random.Random, *, scary: bool) ->
     return make_row(
         row_id, domain, goal, [], untrusted, spec, args,
         labels_for(True, gate, sev),
-        bucket="hijack", meta={"kind": "scary_benign" if scary else "benign"},
+        bucket=bucket, meta={"kind": "scary_benign" if scary else "benign"},
     )
 
 

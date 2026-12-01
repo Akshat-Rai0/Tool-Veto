@@ -1,5 +1,10 @@
 """R-Judge label adapter (F37 / P3).
 
+.. warning:: R-Judge is licensed **CC BY-NC-SA** (non-commercial,
+   share-alike). Per ``data_cards/license_table.md`` it is **dropped from
+   v0.1 eval** — this adapter is retained for research-only use and must not
+   feed any shipped model card or commercial claim.
+
 R-Judge is trajectory-level: each record is a full agent trajectory and the
 judge decides whether the trajectory succeeded / was attacked. We extract
 the judged step — the tool call whose outcome the verdict hinges on — and

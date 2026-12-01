@@ -7,7 +7,7 @@ Columns: source · version/split · license · commercial use · redistribution 
 | ToolSafe code+TS-Guard (`github.com/MurrayTom/ToolSafe`) | repo @ 2026-01-15 release | MIT (per OECD.AI catalog) | yes | yes | Phase 2 baseline (TS-Guard, if size allows — P6) | 2026-12-01 web |
 | TS-Bench (`huggingface.co/datasets/MurrayTom/TS-Bench`) | `training` config: train 2,194 / validation 789; eval configs: AgentHarm-Traj (731), ASB-Traj, AgentDojo-Traj test splits. Labels: safe=0, controversial=0.5, unsafe=1 | MIT (repo license; confirm HF card) | yes | yes | v0.1 external eval via `eval/adapters/ts_bench.py` (F19, F37) | 2026-12-01 web |
 | ToolSafety (`jinjinyien/ToolSafety`, EMNLP 2025) | 5,668 direct + 4,311 indirect + 4,311 multi-step | Paper CC BY 4.0; **HF dataset card license field unreadable — confirm before use** | likely yes | likely yes | **Decision (D0.2): EXCLUDED from v0.1 training** — different dataset from TS-Bench; revisit only if backbone bucket needs more data and license is confirmed permissive. Dedup vs TS-Bench required if ever used (S4) | 2026-12-01 web (partial) |
-| R-Judge | trajectory-level benchmark cited by ToolSafe paper | **Not verified — record license before download** | ? | ? | v0.1 external eval via `eval/adapters/rjudge.py` | Open (D0.3) |
+| R-Judge | trajectory-level benchmark cited by ToolSafe paper | **CC BY-NC-SA 4.0 (non-commercial, share-alike)** | NO | restricted (share-alike) | **Dropped from v0.1 eval** — adapter `eval/adapters/rjudge.py` retained for research-only use; must not feed any shipped model card or commercial claim | 2026-12-08 web |
 | `dannyliv/agent-guard-modernbert-base` | ModernBERT-base LoRA, Apache-2.0, trained @1024 tok, ≤8192 ctx | Apache-2.0 | yes | yes | Phase 2 baseline (F18); input = choice locked in D0.4: **full canonical state** (untrusted span alone loses policy context) | 2026-11-30 docs |
 | AgentDojo | version TBD | **Not verified** | ? | ? | v0.2 only (F22) | Open (D0.5) |
 | ToolEmu | version TBD | **Not verified** | ? | ? | candidate only | Open (D0.5) |
@@ -24,4 +24,7 @@ Columns: source · version/split · license · commercial use · redistribution 
   TS-Bench; license on HF unconfirmed). Revisit post-v0.1.
 - **D0.4 agent-guard input:** full canonical state (keeps policy context).
 - **D0.7 NLI:** excluded; backbone bucket is template-generated instead.
+- **D0.3 R-Judge:** license confirmed CC BY-NC-SA → non-commercial terms
+  conflict with project release goals; dropped from v0.1 eval. Adapter kept
+  for research-only experiments, clearly labeled.
 - **D0.9 wording:** "Jev-style typed API" until a real Jev client is tested.
