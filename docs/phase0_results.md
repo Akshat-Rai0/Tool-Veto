@@ -51,7 +51,7 @@ with `batch=16`.
 |---|---|---|
 | MPS overfit test | ✅ | Passed (see above). |
 | MPS throughput | ✅ rough | ~3.5 s/step @ batch 16 from overfit run; formal p50/p95 latency benchmark pending (Phase 2/3). |
-| T4 throughput (Kaggle, `attn_implementation="sdpa"`, no bf16/FA2) | ⛔ blocked | Needs Kaggle account + GPU session (D0.11). Documented requirement; cannot run locally. |
+| T4 throughput (Kaggle, `attn_implementation="sdpa"`, FP16 AMP, `seq=1024`, micro-batch 4 × grad_accum 8 = 32) | ✅ | **28.982 samples/sec**, peak **3.375 GiB** VRAM, **0** `GradScaler` overflows / NaNs (`scripts/bench_t4.py`, Tesla T4). Projected **1.72 h** (1 arm × 3 ep) / **6.88 h** (4 arms × 3 ep) on 29,916 rows — fits 30h/wk Kaggle quota without shrinking. |
 
 ## Phase 0 gate checklist (phase-plan D0.x)
 
@@ -62,4 +62,4 @@ with `batch=16`.
 - [x] FP16 AMP gradient flow
 - [x] Validators with per-rule unit tests
 - [x] MPS overfit loss < 0.1 — **0.0683 @ epoch 26**
-- [ ] T4 throughput numbers — externally blocked (Kaggle)
+- [x] T4 throughput numbers — **28.982 samples/sec** @ `seq=1024`, **6.88 h** projected for 4 arms × 3 ep (Tesla T4, single GPU)

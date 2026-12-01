@@ -57,7 +57,7 @@ toolveto/
 | D0.8 | Pin Decision Index version **only if** S6 remains in scope; else mark stretch as unpinned | One version string or “not submitting v0.1” | Deferred (stretch) |
 | D0.9 | Wording: “Jev-style typed API” until a real Jev client is tested. Never “drop-in replacement” | Locked | Done |
 | D0.10 | Choose planner LLM for AgentDojo and Plan-Execute (free-tier or local). Record name, version, decoding settings | `docs/eval_models.md` (one page) | Done (`Qwen2.5-7B-Instruct`) |
-| D0.11 | Kaggle: weekly GPU quota, session length, 2× T4 DDP vs single-T4 fallback. Load ModernBERT with `attn_implementation="sdpa"` (no bf16, no FlashAttention-2 on T4) | Throughput later in Phase 0; here only “loads or not” | Open (blocked on Kaggle session) |
+| D0.11 | Kaggle: weekly GPU quota, session length, 2× T4 DDP vs single-T4 fallback. Load ModernBERT with `attn_implementation="sdpa"` (no bf16, no FlashAttention-2 on T4) | Throughput later in Phase 0; here only “loads or not” | Done (Tesla T4, `sdpa` + FP16 AMP, 28.982 samples/s, 3.375 GiB, single T4) |
 
 ### Files created this day
 
@@ -690,8 +690,8 @@ Kaggle weekly quota is the critical path in Phase 2. If a week is lost, slip Pha
 
 | Phase | Gate one-liner | Status |
 |---|---|---|
-| Pre-Day-1 | Licenses, planner, T4 load | In progress — licenses filled (TS-Bench Apache-2.0 verified, R-Judge dropped NC), planner decided (Qwen2.5-7B); D0.5/D0.6/D0.8 deferred to v0.2+; T4 throughput still open (D0.11) |
-| 0 | Invariance + overfit + throughput | In progress — code + MPS overfit done (loss 0.0683); T4 throughput externally blocked (Kaggle) |
+| Pre-Day-1 | Licenses, planner, T4 load | Gate passed — licenses filled (TS-Bench Apache-2.0, R-Judge dropped NC), planner decided (Qwen2.5-7B), Tesla T4 `sdpa` load + throughput confirmed (D0.11); D0.5/D0.6/D0.8 deferred to v0.2+ |
+| 0 | Invariance + overfit + throughput | Gate passed — 113 non-slow tests + MPS overfit (0.0683) + Tesla T4 throughput (28.982 samples/s @ seq=1024, 6.88h est. for 4 arms × 3 ep, fits 30h quota) |
 | 1 | Frozen hashed eval + clean dedup | In progress — corpus rebuilt & verified (29,916 train, 0 family/text overlap, strict `D_cal` domain isolation, 500/500 unique unseen, 0 TS-Bench leaks); gold labeling + freeze pending (manual gate) |
 | 2 | A/B/C/D + baselines with CIs | Not started |
 | 3 | Honest coverage + `calibration.json` | Not started |
