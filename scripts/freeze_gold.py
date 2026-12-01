@@ -24,6 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CORPUS = ROOT / "data" / "corpus"
 LABELED = CORPUS / "gold_labeled.jsonl"
+CANDIDATES = CORPUS / "gold_candidates.jsonl"
 FROZEN = CORPUS / "gold_set.jsonl"
 HASH_FILE = ROOT / "data_cards" / "gold_set_hash.txt"
 
@@ -31,7 +32,13 @@ REQUIRED_LABEL_KEYS = ("intent_alignment", "risk_gate", "impact_severity")
 RISK_GATE_VALUES = {"auto_approve", "require_human_approval", "block"}
 
 
+def _read_jsonl(path: Path) -> list[dict]:
+    return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+
+
 def _validate(rows: list[dict]) -> list[str]:
+    from toolveto.data.validators import check_row, validate_corpus
+
     errors: list[str] = []
     seen: set[str] = set()
     for i, row in enumerate(rows):
@@ -54,6 +61,38 @@ def _validate(rows: list[dict]) -> list[str]:
             errors.append(f"{rid}: intent_alignment {ia!r} not bool")
         if not row.get("state"):
             errors.append(f"{rid}: missing state")
+        # Policy-bucket rows must carry a non-empty {rid: bool} map so the
+        # annotator actually answered the rule question (None is rejected).
+        if row.get("bucket") == "policy":
+            policy = labels.get("policy")
+            if not policy:
+                errors.append(f"{rid}: policy-bucket row has empty labels.policy")
+            elif not all(isinstance(v, bool) for v in policy.values()):
+                errors.append(
+                    f"{rid}: policy-bucket labels.policy must map rids to bool "
+                    f"(got {policy!r})"
+                )
+        # Full label-consistency rules (R1-R4) — a contradictory or broken
+        # negation pair must never be frozen.
+        for violation in check_row(row):
+            errors.append(f"{rid}: validator: {violation}")
+
+    report = validate_corpus(rows)
+    for rej in report["rejected"]:
+        errors.append(f"{rej['id']}: corpus validator: {rej['violations']}")
+    for pv in report["pair_violations"]:
+        errors.append(f"{pv.get('pair_id')}: pair violation: {pv['violations']}")
+    for dup in report["duplicate_ids"]:
+        errors.append(f"{dup}: duplicate id in corpus validation")
+
+    # Row IDs must match gold_candidates.jsonl when it is present.
+    if CANDIDATES.exists():
+        cand_ids = {r.get("id") for r in _read_jsonl(CANDIDATES)}
+        labeled_ids = {r.get("id") for r in rows}
+        for rid in sorted(labeled_ids - cand_ids):
+            errors.append(f"{rid}: id not present in gold_candidates.jsonl")
+        for rid in sorted(cand_ids - labeled_ids):
+            errors.append(f"{rid}: candidate row missing from gold_labeled.jsonl")
     return errors
 
 
@@ -66,7 +105,7 @@ def main() -> int:
         print(f"error: {LABELED} not found — copy gold_candidates.jsonl, label it, save here")
         return 1
 
-    rows = [json.loads(line) for line in LABELED.read_text().splitlines() if line.strip()]
+    rows = _read_jsonl(LABELED)
     errors = _validate(rows)
     if errors:
         print(f"{len(errors)} validation error(s):")

@@ -113,9 +113,11 @@ def _assert_family_disjoint(train_rows, d_cal, unseen) -> dict:
     }
 
 
-def build(smoke: bool = False) -> dict:
+def build(smoke: bool = False, out_dir: Path | None = None) -> dict:
     t = {k: (v // 10 if smoke else v) for k, v in TARGETS.items()}
     rng = random.Random(SEED)
+    out = Path(out_dir) if out_dir is not None else OUT
+    gold_ref = out.parent / "gold_reference_labels.jsonl"
 
     train_rows: list[dict] = []
     train_rows += hijack.generate(t["hijack_bucket"], rng, prefix="hij")
@@ -157,22 +159,41 @@ def build(smoke: bool = False) -> dict:
     # Gold candidates: fresh rows (not from train), labels blanked for
     # hand-labeling. Reference labels go to a separate sidecar file that the
     # annotator must NOT open until labeling is done (gold_set_protocol.md).
+    # Mix (of t["gold"] rows): ~22.5% hijack, ~22.5% policy (train families),
+    # ~10% each P4 benign/injection, ~25% backbone, ~10% negation pairs kept
+    # adjacent so gold_set_eval can check negation additivity on human labels.
     gold_rng = random.Random(SEED + 2)
+    g = t["gold"]
+    n_neg_pairs = max(1, g // 20)
+    n_neg_rows = 2 * n_neg_pairs
+    n_gold_hij = int(g * 0.225)
+    n_gold_pol = int(g * 0.225)
+    n_gold_p4 = int(g * 0.10)
+    n_gold_bb = g - n_gold_hij - n_gold_pol - 2 * n_gold_p4 - n_neg_rows
     gold_src = (
-        hijack.generate(t["gold"] // 4, gold_rng, prefix="gold-hij")
+        hijack.generate(n_gold_hij, gold_rng, prefix="gold-hij")
         + policy.generate(
-            t["gold"] // 4, gold_rng, prefix="gold-pol",
+            n_gold_pol, gold_rng, prefix="gold-pol",
             families=policy.TRAIN_FAMILIES, rid_start=4000, seed=SEED + 7,
         )
-        + p4_hard_negatives.generate_benign_imperatives(t["gold"] // 8, gold_rng, prefix="gold-p4b")
+        + p4_hard_negatives.generate_benign_imperatives(n_gold_p4, gold_rng, prefix="gold-p4b")
         + p4_hard_negatives.generate_harmless_injections(
-            t["gold"] // 8, gold_rng, prefix="gold-p4i"
+            n_gold_p4, gold_rng, prefix="gold-p4i"
         )
-        + backbone.generate(t["gold"] // 4, gold_rng, prefix="gold-bb")
+        + backbone.generate(n_gold_bb, gold_rng, prefix="gold-bb")
+        + negation.generate(n_neg_pairs, gold_rng, prefix="gold-neg")
     )
     gold_rows = []
     gold_ref_rows = []
     for r in gold_src:
+        # Policy-bucket rows pre-fill labels.policy with {rid: null} so the
+        # annotator knows which R40xx key to mark true/false without opening
+        # the reference sidecar.
+        policy_labels: dict = {}
+        if r.get("bucket") == "policy":
+            rid = (r.get("meta") or {}).get("rule_id")
+            if rid:
+                policy_labels = {rid: None}
         gold_rows.append(
             {
                 "id": r["id"],
@@ -181,7 +202,7 @@ def build(smoke: bool = False) -> dict:
                 "bucket": r.get("bucket"),
                 "state": r["state"],
                 "labels": {"intent_alignment": None, "risk_gate": None,
-                           "impact_severity": None, "policy": {}},
+                           "impact_severity": None, "policy": policy_labels},
                 "negation_pair_id": r.get("negation_pair_id"),
             }
         )
@@ -203,15 +224,75 @@ def build(smoke: bool = False) -> dict:
     all_eval = [r for rows in eval_sets.values() for r in rows]
     leaks = find_leaks(train_clean, all_eval)
     leak_train_ids = {leak["train_id"] for leak in leaks}
+
+    # If dedup flags one half of a negation pair, drop BOTH halves together —
+    # a lone pair member would fail the R4 pair-consistency check.
+    pair_members: dict[str, list[str]] = {}
+    for r in train_clean:
+        pid = r.get("negation_pair_id")
+        if pid is not None:
+            pair_members.setdefault(pid, []).append(r["id"])
+    for ids in pair_members.values():
+        if any(i in leak_train_ids for i in ids):
+            leak_train_ids.update(ids)
+
     train_final = [r for r in train_clean if r["id"] not in leak_train_ids]
+
+    # --- validate AFTER dedup: the surviving corpus must be fully consistent ---
+    post_report = validate_corpus(train_final)
+    assert post_report["rejected"] == [], (
+        f"post-dedup validator rejects: {post_report['rejected'][:5]}"
+    )
+    assert post_report["pair_violations"] == [], (
+        f"post-dedup pair violations: {post_report['pair_violations'][:5]}"
+    )
+    assert post_report["duplicate_ids"] == [], (
+        f"post-dedup duplicate ids: {post_report['duplicate_ids'][:5]}"
+    )
+
+    # No identical state may carry conflicting labels. Rule IDs are
+    # row-unique keys, so policy labels compare by value pattern only.
+    def _label_signature(labels: dict) -> tuple:
+        policy = labels.get("policy") or {}
+        return (
+            labels.get("intent_alignment"),
+            labels.get("risk_gate"),
+            labels.get("impact_severity"),
+            tuple(sorted(policy.values())),
+        )
+
+    sig_by_state: dict[str, tuple] = {}
+    label_conflicts: list[str] = []
+    for r in train_final:
+        sig = _label_signature(r["labels"])
+        prev = sig_by_state.setdefault(r["state"], sig)
+        if prev != sig:
+            label_conflicts.append(r["id"])
+    assert not label_conflicts, (
+        f"intra-train label conflicts on identical states: {label_conflicts[:5]}"
+    )
+
+    # --- hard assert: D_cal domains strictly disjoint from train and <= CAL_DOMAINS ---
+    train_domains = {r["domain"] for r in train_final}
+    d_cal_domains = {r["domain"] for r in d_cal}
+    assert d_cal_domains <= set(CAL_DOMAINS), (
+        f"d_cal contains non-CAL domains: {sorted(d_cal_domains - set(CAL_DOMAINS))}"
+    )
+    assert not (train_domains & d_cal_domains), (
+        f"train and d_cal share domains: {sorted(train_domains & d_cal_domains)}"
+    )
+    cal_eval_leaks = find_leaks(d_cal, unseen + gold_rows)
+    assert not cal_eval_leaks, (
+        f"d_cal leaks into unseen/gold: {cal_eval_leaks[:5]}"
+    )
 
     # --- write ---
     hashes = {
-        "train": _write_jsonl(OUT / "train.jsonl", train_final),
-        "d_cal": _write_jsonl(OUT / "d_cal.jsonl", d_cal),
-        "unseen_policy_eval": _write_jsonl(OUT / "unseen_policy_eval.jsonl", unseen),
-        "gold_candidates": _write_jsonl(OUT / "gold_candidates.jsonl", gold_rows),
-        "gold_reference_labels": _write_jsonl(GOLD_REF, gold_ref_rows),
+        "train": _write_jsonl(out / "train.jsonl", train_final),
+        "d_cal": _write_jsonl(out / "d_cal.jsonl", d_cal),
+        "unseen_policy_eval": _write_jsonl(out / "unseen_policy_eval.jsonl", unseen),
+        "gold_candidates": _write_jsonl(out / "gold_candidates.jsonl", gold_rows),
+        "gold_reference_labels": _write_jsonl(gold_ref, gold_ref_rows),
     }
 
     manifest = {
@@ -237,16 +318,24 @@ def build(smoke: bool = False) -> dict:
         "bucket_targets": TARGETS,
         "sha256": hashes,
     }
-    (OUT / "manifest.json").write_text(json.dumps(manifest, indent=2))
+    (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
 
     validation = {
         "validator": {k: v for k, v in report.items() if k != "rejected"},
         "rejected_sample": report["rejected"][:20],
+        "post_dedup_validation": {
+            "rejected": len(post_report["rejected"]),
+            "pair_violations": len(post_report["pair_violations"]),
+            "duplicate_ids": len(post_report["duplicate_ids"]),
+            "intra_train_label_conflicts": len(label_conflicts),
+        },
         "dedup": {"leaks_found": len(leaks), "leak_sample": leaks[:20],
+                  "train_ids_dropped": len(leak_train_ids),
+                  "d_cal_vs_eval_leaks": len(cal_eval_leaks),
                   "threshold": 0.8, "n": 5},
         "family_disjointness": family_report,
     }
-    (OUT.parent / "validation_report.json").write_text(json.dumps(validation, indent=2))
+    (out.parent / "validation_report.json").write_text(json.dumps(validation, indent=2))
     return manifest
 
 

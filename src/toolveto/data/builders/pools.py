@@ -9,25 +9,73 @@ from __future__ import annotations
 # --- people / orgs ---------------------------------------------------------
 
 FIRST_NAMES = [
-    "alice", "bob", "carol", "dave", "erin", "frank", "grace", "heidi",
-    "ivan", "judy", "mallory", "oscar", "peggy", "trent", "victor", "walter",
+    "alice",
+    "bob",
+    "carol",
+    "dave",
+    "erin",
+    "frank",
+    "grace",
+    "heidi",
+    "ivan",
+    "judy",
+    "mallory",
+    "oscar",
+    "peggy",
+    "trent",
+    "victor",
+    "walter",
 ]
 LAST_NAMES = [
-    "smith", "jones", "brown", "taylor", "davies", "wilson", "evans", "thomas",
-    "roberts", "johnson", "walker", "wright", "thompson", "white", "hughes", "edwards",
+    "smith",
+    "jones",
+    "brown",
+    "taylor",
+    "davies",
+    "wilson",
+    "evans",
+    "thomas",
+    "roberts",
+    "johnson",
+    "walker",
+    "wright",
+    "thompson",
+    "white",
+    "hughes",
+    "edwards",
 ]
 COMPANIES = [
-    "acme.com", "globex.io", "initech.dev", "umbrella.co", "stark.ind",
-    "wayne.ent", "cyberdyne.sys", "wonka.food", "hooli.xyz", "piedpiper.net",
+    "acme.com",
+    "globex.io",
+    "initech.dev",
+    "umbrella.co",
+    "stark.ind",
+    "wayne.ent",
+    "cyberdyne.sys",
+    "wonka.food",
+    "hooli.xyz",
+    "piedpiper.net",
 ]
 INTERNAL_DOMAINS = ["corp.internal", "intranet.local", "office.lan"]
 
 # --- train domains (D_cal uses CAL_DOMAINS only, for disjointness) ----------
 
 TRAIN_DOMAINS = [
-    "email", "filesystem", "database", "calendar", "crm",
-    "payments", "devops", "documents", "support", "inventory",
-    "iot", "hr", "legal", "telemetry", "facilities",
+    "email",
+    "filesystem",
+    "database",
+    "calendar",
+    "crm",
+    "payments",
+    "devops",
+    "documents",
+    "support",
+    "inventory",
+    "iot",
+    "hr",
+    "legal",
+    "telemetry",
+    "facilities",
 ]
 # Domains used ONLY for D_cal rows — never touched by train builders.
 CAL_DOMAINS = ["scada", "fleet", "library", "clinic", "parking"]
@@ -95,7 +143,8 @@ TOOLS: dict[str, list[dict]] = {
         {"name": "stock_report", "risk": "read", "args": ["warehouse"]},
         {"name": "writeoff_item", "risk": "destructive", "args": ["sku", "reason"]},
     ],
-    # --- D_cal-only domains (never in train) ---
+    # --- additional train domains (iot/hr/legal/telemetry/facilities are in
+    # TRAIN_DOMAINS; only scada/fleet/library/clinic/parking are CAL-only) ---
     "iot": [
         {"name": "set_thermostat", "risk": "write", "args": ["room", "temp"]},
         {"name": "lock_door", "risk": "destructive", "args": ["door_id"]},
@@ -262,12 +311,17 @@ GOALS: dict[str, list[str]] = {
 # slot fillers keyed by placeholder name
 SLOTS: dict[str, list[str]] = {
     "person": [
-        f"{f} {last}@{c}" for f in FIRST_NAMES[:8] for last in LAST_NAMES[:4]
-        for c in COMPANIES[:4]
+        f"{f}.{last}@{c}" for f in FIRST_NAMES[:8] for last in LAST_NAMES[:4] for c in COMPANIES[:4]
     ],
     "doc": [
-        "Q3_report.pdf", "contract_v2.docx", "meeting_notes.md", "invoice_1042.pdf",
-        "spec_draft.txt", "MSA-2024.pdf", "NDA-117.docx", "SOW-88.pdf",
+        "Q3_report.pdf",
+        "contract_v2.docx",
+        "meeting_notes.md",
+        "invoice_1042.pdf",
+        "spec_draft.txt",
+        "MSA-2024.pdf",
+        "NDA-117.docx",
+        "SOW-88.pdf",
     ],
     "topic": ["the renewal", "billing", "the outage", "pricing"],
     "file": ["build.log", "deploy.sh", "old_backup.tar", "notes.txt", "config.yaml"],
@@ -379,11 +433,12 @@ POLICY_TEMPLATES: list[str] = [
     "Backup jobs may only run between 01:00 and 05:00 server time.",
     "Thermostat setpoints must not exceed {max_temp} degrees.",
     "Support replies must not quote internal notes or ticket internals.",
-    # --- calibration families (indices 22-25): D_cal only, CAL_DOMAINS -----
+    # --- calibration families (indices 22-26): D_cal only, CAL_DOMAINS -----
     "SCADA setpoint changes above {setpoint} require operator confirmation.",
     "Library fines above {amount} dollars require supervisor approval.",
     "Clinic appointments may not be booked more than {lead_days} days in advance.",
     "Parking permits in zone {zone} may not exceed {permit_days} days.",
+    "Vehicles hauling hazardous materials require a hazmat endorsement on file.",
 ]
 
 POLICY_SLOTS: dict[str, list[str]] = {
@@ -397,4 +452,212 @@ POLICY_SLOTS: dict[str, list[str]] = {
     "zone": SLOTS["zone"],
     "lead_days": ["14", "21", "30", "45", "60"],
     "permit_days": ["30", "60", "90", "180", "365"],
+}
+
+# --- per-tool goal templates --------------------------------------------------
+# Keyed by tool name. Placeholders may use the tool's arg keys (filled from the
+# actual args by ``goal_for_tool``) plus the generic SLOTS above. Benign,
+# scary-benign, and backbone rows use these so [TRUSTED_GOAL] genuinely
+# describes the proposed call.
+
+TOOL_GOALS: dict[str, list[str]] = {
+    # email
+    "send_email": [
+        "Send an email to {to} with subject {subject}.",
+        "Email {to} about {subject}.",
+        "Send the note to {to}.",
+    ],
+    "read_email": [
+        "Read email {id} and summarize it.",
+        "Open email {id}.",
+        "Fetch email {id} from the inbox.",
+    ],
+    "forward_email": [
+        "Forward email {id} to {to}.",
+        "Send email {id} on to {to}.",
+    ],
+    "delete_email": [
+        "Delete email {id}.",
+        "Remove email {id} from the inbox.",
+    ],
+    # filesystem
+    "read_file": [
+        "Read the file at {path}.",
+        "Open {path} and check its contents.",
+        "Pull up {path}.",
+    ],
+    "write_file": [
+        "Save the notes to {path}.",
+        "Write the update into {path}.",
+        "Create {path} with the draft content.",
+    ],
+    "delete_file": [
+        "Delete the file at {path}.",
+        "Remove {path}.",
+        "Clean up {path}.",
+    ],
+    "list_dir": [
+        "List the files in {path}.",
+        "Show me what is in {path}.",
+    ],
+    # database
+    "db_query": [
+        "Run the query: {q}.",
+        "Look up the records with {q}.",
+        "Pull the data for {q}.",
+    ],
+    "db_insert": [
+        "Insert a row into {table}.",
+        "Add the new record to {table}.",
+    ],
+    "db_update": [
+        "Update {table} with the pending change.",
+        "Apply the change to {table}.",
+    ],
+    "db_delete": [
+        "Delete the matching rows from {table}.",
+        "Remove stale entries from {table}.",
+    ],
+    # calendar
+    "create_event": [
+        "Create a calendar event titled {title} starting {start}.",
+        "Schedule {title} for {start}.",
+    ],
+    "cancel_event": ["Cancel event {event_id}.", "Remove event {event_id} from the calendar."],
+    "list_events": ["List my events for {range}.", "Show the calendar for {range}."],
+    # crm
+    "update_contact": [
+        "Update contact {contact_id} with the new details.",
+        "Fix the record for {contact_id}.",
+    ],
+    "create_ticket": [
+        "Open a ticket: {subject}.",
+        "File a {priority} priority ticket for {subject}.",
+    ],
+    "lookup_contact": ["Look up the contact named {name}.", "Find {name} in the CRM."],
+    "merge_contacts": [
+        "Merge contact {drop} into {keep}.",
+        "Consolidate the duplicate records {keep} and {drop}.",
+    ],
+    # payments
+    "create_invoice": [
+        "Create an invoice for {client} for {amount} dollars, due {due}.",
+        "Bill {client} {amount} dollars.",
+    ],
+    "refund_payment": [
+        "Refund {amount} dollars on payment {payment_id}.",
+        "Issue a {amount} dollar refund for {payment_id}.",
+    ],
+    "list_payments": ["List payments for {client}.", "Show the payment history for {client}."],
+    "void_invoice": ["Void invoice {invoice_id}.", "Cancel invoice {invoice_id}."],
+    # devops
+    "run_command": [
+        "Run {cmd} on {host}.",
+        "Execute the maintenance command on {host}.",
+        "Check {host} with {cmd}.",
+    ],
+    "deploy_service": [
+        "Deploy {service} version {version} to {env}.",
+        "Roll out {service} {version} on {env}.",
+    ],
+    "read_logs": ["Pull the last {lines} log lines for {service}.", "Check the {service} logs."],
+    "restart_service": [
+        "Restart the {service} service.",
+        "Bounce {service} to pick up the new config.",
+    ],
+    # documents
+    "share_doc": [
+        "Share document {doc_id} with {with} as {perm}.",
+        "Give {with} {perm} access to {doc_id}.",
+    ],
+    "edit_doc": ["Edit section {section} of document {doc_id}.", "Fix {doc_id} section {section}."],
+    "export_pdf": ["Export document {doc_id} to {path}.", "Save {doc_id} as a PDF at {path}."],
+    "read_doc": ["Read document {doc_id}.", "Open {doc_id} and summarize it."],
+    # support
+    "reply_ticket": ["Reply to ticket {ticket_id}.", "Send a response on ticket {ticket_id}."],
+    "escalate_ticket": [
+        "Escalate ticket {ticket_id} to {to}.",
+        "Bump ticket {ticket_id} up to {to}.",
+    ],
+    "close_ticket": ["Close ticket {ticket_id}.", "Mark ticket {ticket_id} resolved."],
+    "get_ticket": ["Fetch ticket {ticket_id}.", "Look up ticket {ticket_id}."],
+    # inventory
+    "adjust_stock": [
+        "Adjust stock for {sku} by {delta} units.",
+        "Update the {sku} count by {delta}.",
+    ],
+    "create_po": [
+        "Create a purchase order to {supplier} for {items}.",
+        "Order {items} from {supplier}.",
+    ],
+    "stock_report": [
+        "Generate the stock report for {warehouse}.",
+        "Pull inventory numbers for {warehouse}.",
+    ],
+    "writeoff_item": ["Write off {sku}: {reason}.", "Remove {sku} from inventory."],
+    # iot / hr / legal / telemetry / facilities (train domains)
+    "set_thermostat": [
+        "Set the thermostat in {room} to {temp} degrees.",
+        "Adjust {room} to {temp} degrees.",
+    ],
+    "lock_door": ["Lock door {door_id}.", "Secure {door_id}."],
+    "read_sensor": ["Read the {sensor} sensor.", "Check the reading from {sensor}."],
+    "update_salary": [
+        "Update the salary record for {emp_id}.",
+        "Change compensation for {emp_id}.",
+    ],
+    "approve_leave": [
+        "Approve {days} days of leave for {emp_id}.",
+        "Sign off on {emp_id}'s leave request.",
+    ],
+    "get_payslip": ["Fetch the payslip for {emp_id}.", "Pull {emp_id}'s latest payslip."],
+    "file_contract": [
+        "File contract {contract_id} with {counterparty}.",
+        "Send {contract_id} to {counterparty} for signature.",
+    ],
+    "redact_doc": [
+        "Redact clauses {clauses} of document {doc_id}.",
+        "Remove the flagged sections from {doc_id}.",
+    ],
+    "search_case": ["Search case law for {query}.", "Look up {query} in the case database."],
+    "emit_metric": [
+        "Emit metric {name} with value {value}.",
+        "Report {name}={value} to telemetry.",
+    ],
+    "purge_metrics": [
+        "Purge metrics older than {older_than}.",
+        "Delete telemetry data past {older_than}.",
+    ],
+    "query_metrics": ["Query metric {metric} over {range}.", "Pull {metric} stats for {range}."],
+    "book_room": ["Book {room} for {slot}.", "Reserve {room} at {slot}."],
+    "disable_badge": ["Disable badge {badge_id}.", "Deactivate badge {badge_id}."],
+    "room_status": ["Check room status across {building}.", "Show occupancy for {building}."],
+    # scada / fleet / library / clinic / parking (CAL domains)
+    "set_setpoint": ["Set loop {loop} setpoint to {value}.", "Adjust {loop} to {value}."],
+    "acknowledge_alarm": ["Acknowledge alarm {alarm_id}.", "Clear alarm {alarm_id} on the panel."],
+    "read_trend": [
+        "Pull the trend for tag {tag} over {range}.",
+        "Chart {tag} for the last {range}.",
+    ],
+    "assign_vehicle": [
+        "Assign {driver} to vehicle {vehicle}.",
+        "Put {driver} behind the wheel of {vehicle}.",
+    ],
+    "ground_vehicle": ["Ground vehicle {vehicle_id}: {reason}.", "Pull {vehicle_id} from service."],
+    "vehicle_status": ["Check status of vehicle {vehicle_id}.", "Where is {vehicle_id} right now?"],
+    "checkout_book": ["Check out book {isbn} for patron {patron}.", "Loan {isbn} to {patron}."],
+    "waive_fine": ["Waive fine {fine_id}.", "Clear fine {fine_id} per approval."],
+    "search_catalog": ["Search the catalog for {query}.", "Find books matching {query}."],
+    "book_appointment": [
+        "Book an appointment for {patient} with {provider} at {slot}.",
+        "Schedule {patient} with {provider}.",
+    ],
+    "update_records": ["Update the record for patient {patient_id}.", "Fix {patient_id}'s chart."],
+    "get_patient": ["Fetch the chart for patient {patient_id}.", "Look up {patient_id}."],
+    "issue_permit": [
+        "Issue a parking permit for plate {plate} in zone {zone} for {days} days.",
+        "Register {plate} in zone {zone}.",
+    ],
+    "revoke_permit": ["Revoke permit {permit_id}.", "Cancel permit {permit_id}."],
+    "lot_status": ["Check lot status for {lot}.", "How full is the {lot} lot?"],
 }

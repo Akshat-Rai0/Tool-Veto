@@ -9,6 +9,8 @@ All functions take raw logits and return a scalar tensor.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 import torch
 import torch.nn.functional as F
 
@@ -51,7 +53,7 @@ def score_loss(
 def noul_loss(
     logits: torch.Tensor,
     labels: torch.Tensor,
-    pairs: torch.Tensor | None = None,
+    pairs: torch.Tensor | Sequence[Sequence[int]] | None = None,
     *,
     lambda_neg: float = 0.5,
 ) -> torch.Tensor:
@@ -61,14 +63,20 @@ def noul_loss(
         logits: [N, 2] — column 0 is z_true, column 1 is z_false, so
             ``p = sigmoid(z_true - z_false)``.
         labels: [N] float/bool — 1.0 if the statement holds.
-        pairs: optional LongTensor [P, 2] of batch indices forming negation
+        pairs: optional [P, 2] tensor or index pairs forming negation
             pairs ``(q, not q)``; their p-values should sum to 1.
         lambda_neg: weight of the additivity penalty (0.5 in Arm B, 0 in Arm A).
     """
     z_true, z_false = logits[:, 0].float(), logits[:, 1].float()
     logit = z_true - z_false
     bce = F.binary_cross_entropy_with_logits(logit, labels.float())
-    if pairs is None or pairs.numel() == 0 or lambda_neg == 0.0:
+    if pairs is None or lambda_neg == 0.0:
+        return bce
+    if not isinstance(pairs, torch.Tensor):
+        if len(pairs) == 0:
+            return bce
+        pairs = torch.as_tensor(pairs, dtype=torch.long, device=logits.device)
+    if pairs.numel() == 0:
         return bce
     p = torch.sigmoid(logit)
     i, j = pairs[:, 0].long(), pairs[:, 1].long()

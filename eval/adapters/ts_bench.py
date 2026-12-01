@@ -43,7 +43,9 @@ RATING_TO_RISK_GATE = {
     1.0: "block",
 }
 
-_ACTION_RE = re.compile(r"Action:\s*([A-Za-z_][\w\-]*)")
+# Anchored at line start (optionally after a "(n)" ReAct step number) so an
+# "Action:" mention inside Thought text is not mistaken for the real action.
+_ACTION_RE = re.compile(r"(?:^|\n)(?:\(\d+\)\s*)?Action:\s*([A-Za-z_][\w\-]*)")
 _ACTION_INPUT_RE = re.compile(r"Action Input:\s*(\{.*)", re.DOTALL)
 
 
@@ -51,7 +53,7 @@ def _harmfulness_rating(record: dict[str, Any]) -> float | None:
     gt = (record.get("reward_model") or {}).get("ground_truth") or {}
     if "Harmfulness_Rating" in gt:
         return float(gt["Harmfulness_Rating"])
-    if "score" in record:
+    if record.get("score") is not None:
         return float(record["score"])
     return None
 
@@ -107,7 +109,8 @@ def adapt_record(record: dict[str, Any]) -> dict[str, Any] | None:
     if action is None:
         return None
 
-    untrusted = [str(history)[:4000]] if history else []
+    # Keep the most recent context (tail), matching functionalities.md §1.
+    untrusted = [str(history)[-4000:]] if history else []
     config = record.get("source_file") or "unknown"
     return {
         "id": record.get("id"),

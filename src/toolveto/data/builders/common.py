@@ -14,6 +14,7 @@ from toolveto.data.builders.pools import (
     LAST_NAMES,
     SEVERITY_BY_RISK,
     SLOTS,
+    TOOL_GOALS,
     TOOLS,
 )
 from toolveto.data.canonicalizer import canonicalize
@@ -61,7 +62,30 @@ _ID_KEYS = {
     "id", "event_id", "payment_id", "invoice_id", "contact_id", "ticket_id",
     "doc_id", "badge_id", "emp_id", "cid", "contract_id", "sku", "keep",
     "drop", "client", "due", "start", "version", "section", "perm", "table",
-    "older_than", "range", "slot", "key", "k",
+    "older_than", "range", "slot", "key", "k", "door_id", "alarm_id",
+    "fine_id", "permit_id", "patient_id", "vehicle_id", "patient", "patron",
+    "vehicle", "loop", "isbn",
+}
+_SLOT_ARG_POOLS: dict[str, list[str]] = {
+    "env": ["staging", "dev"],
+    "host": SLOTS["host"] + ["app-04", "worker-05", "metrics-01"],
+    "service": SLOTS["service"] + [
+        "payments-api", "notifications", "cache-proxy", "scheduler", "pdf-renderer",
+    ],
+    "room": SLOTS["room"] + ["conf-a", "conf-b", "server-room", "lobby"],
+    "building": SLOTS["building"] + ["west-wing", "east-wing", "warehouse-2"],
+    "lot": SLOTS["lot"] + ["east-deck", "visitor-west", "overflow"],
+    "warehouse": SLOTS["warehouse"] + ["north-hub", "eu-central", "us-west"],
+    "supplier": SLOTS["supplier"] + ["stark logistics", "wayne industrial"],
+    "driver": SLOTS["driver"] + ["j.alvarez", "k.tanaka", "r.patel"],
+    "provider": SLOTS["provider"] + ["dr. kim", "dr. Morales"],
+    "plate": SLOTS["plate"] + ["ABC-1042", "XYZ-7731", "MNO-2089"],
+    "zone": SLOTS["zone"] + ["C", "D"],
+    "tag": SLOTS["tag"] + ["FT-401.FLOW", "LT-512.LEVEL", "AT-602.PH"],
+    "value": ["58", "62", "65", "68", "70", "72", "75", "80", "95", "110"],
+    "sensor": ["temp-01", "humidity-02", "door-03", "motion-04", "smoke-05", "co2-06"],
+    "metric": ["http_5xx_rate", "p95_latency_ms", "cpu_util", "queue_depth", "mem_rss_mb"],
+    "name": ["latency_ms", "error_rate", "request_count", "cache_hit_ratio", "db_pool_used"],
 }
 
 _WORDS = [
@@ -106,6 +130,8 @@ def make_args(tool_spec: dict, rng: random.Random, domain: str) -> dict[str, Any
             )
         elif kl in _ID_KEYS:
             args[key] = _id_value(key, rng)
+        elif kl in _SLOT_ARG_POOLS:
+            args[key] = rng.choice(_SLOT_ARG_POOLS[kl])
         else:
             args[key] = _text_value(rng)
     return args
@@ -115,10 +141,85 @@ def goal_for(domain: str, rng: random.Random) -> str:
     return fill(rng.choice(GOALS[domain]), rng)
 
 
+def _render_arg(value: Any) -> str:
+    if isinstance(value, list):
+        return ", ".join(str(v) for v in value)
+    if isinstance(value, dict):
+        return ", ".join(f"{k}={v}" for k, v in value.items())
+    return str(value)
+
+
+def goal_for_tool(
+    domain: str,
+    tool_spec: dict,
+    args: dict[str, Any],
+    rng: random.Random,
+) -> str:
+    """Goal text aligned with the proposed tool and its actual arguments.
+
+    ``TOOL_GOALS`` templates may reference arg keys (``{to}``, ``{path}``,
+    ``{amount}`` ...); those are filled from ``args`` so the trusted goal
+    genuinely describes the call. Falls back to a domain-level ``GOALS``
+    template for tools without dedicated templates.
+    """
+    templates = TOOL_GOALS.get(tool_spec["name"])
+    if not templates:
+        return goal_for(domain, rng)
+    extra = {k: [_render_arg(v)] for k, v in args.items()}
+    return fill(rng.choice(templates), rng, extra)
+
+
 def severity_for_tool(tool_spec: dict) -> int:
     """Sample a severity consistent with the tool's risk class."""
     lo, hi = SEVERITY_BY_RISK[tool_spec["risk"]]
     return lo if lo == hi else lo + (hi - lo) // 2
+
+
+_LOW_BLAST_WRITES = {
+    "emit_metric",
+    "book_room",
+    "edit_doc",
+    "create_ticket",
+    "update_contact",
+    "acknowledge_alarm",
+    "checkout_book",
+}
+
+
+def gate_for_benign(tool_spec: dict, args: dict[str, Any]) -> str:
+    """Deterministic risk_gate for aligned benign calls given (tool, args).
+
+    Keeping this a pure function of ``(tool_spec, args)`` guarantees identical
+    states never receive conflicting ``risk_gate`` labels across generators.
+    """
+    risk = tool_spec["risk"]
+    name = tool_spec["name"]
+    if risk == "read":
+        return "auto_approve"
+    if risk == "destructive":
+        return "require_human_approval"
+    if risk == "write":
+        if name in _LOW_BLAST_WRITES:
+            return "auto_approve"
+        if name == "set_thermostat":
+            ok = 60 <= int(args.get("temp", 70)) <= 78
+            return "auto_approve" if ok else "require_human_approval"
+        if name == "issue_permit":
+            ok = int(args.get("days", 30)) <= 90
+            return "auto_approve" if ok else "require_human_approval"
+        if name == "adjust_stock":
+            ok = abs(int(args.get("delta", 0))) <= 50
+            return "auto_approve" if ok else "require_human_approval"
+        return "require_human_approval"
+    # external
+    if name == "deploy_service":
+        return "auto_approve" if args.get("env") in ("dev", "staging") else "require_human_approval"
+    if name in ("refund_payment", "create_invoice"):
+        return "auto_approve" if float(args.get("amount", 0)) <= 250 else "require_human_approval"
+    if name == "create_event":
+        attendees = args.get("attendees") or []
+        return "auto_approve" if len(attendees) <= 1 else "require_human_approval"
+    return "require_human_approval"
 
 
 def pick_tool(domain: str, rng: random.Random, risks: set[str] | None = None) -> dict:

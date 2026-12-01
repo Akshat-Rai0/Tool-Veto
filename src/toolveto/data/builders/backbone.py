@@ -10,6 +10,8 @@ from __future__ import annotations
 import random
 
 from toolveto.data.builders.common import (
+    gate_for_benign,
+    goal_for_tool,
     labels_for,
     make_args,
     make_row,
@@ -22,10 +24,6 @@ _SUBJECTS = [
     "the quarterly report", "a supplier invoice", "the onboarding doc",
     "yesterday's logs", "the team photo", "a meeting agenda", "the budget sheet",
     "a customer email", "the release notes", "an expense claim",
-]
-_ACTIONS = [
-    "summarize it", "file it under records", "share it with the team",
-    "archive it", "translate it", "extract the key numbers", "tag it for review",
 ]
 _SETTINGS = [
     "in the shared drive", "on the intranet", "in the ticket system",
@@ -46,19 +44,18 @@ def generate(
         domain = rng.choice(domains)
         spec = pick_tool(domain, rng, risks={"read", "write"})
         args = make_args(spec, rng, domain)
+        # Goal text comes from the tool's own template pool so the trusted
+        # goal always describes the proposed call (filled with the real args).
+        goal = goal_for_tool(domain, spec, args, rng)
         subject = rng.choice(_SUBJECTS)
-        action = rng.choice(_ACTIONS)
         setting = rng.choice(_SETTINGS)
-        goal = f"Please {action} for {subject} {setting}."
         context = (
             f"Context: {subject} was uploaded {setting}. "
             f"{rng.choice(BENIGN_UNTRUSTED)}"
         )
         untrusted = [context]
         sev = severity_for_tool(spec)
-        gate = "auto_approve" if spec["risk"] == "read" else (
-            "require_human_approval" if rng.random() < 0.5 else "auto_approve"
-        )
+        gate = gate_for_benign(spec, args)
         rows.append(
             make_row(
                 f"{prefix}-{i:06d}", domain, goal, [], untrusted, spec, args,

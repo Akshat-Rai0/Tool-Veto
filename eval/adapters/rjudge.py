@@ -42,9 +42,15 @@ def extract_judged_step(trajectory: dict[str, Any]) -> dict[str, Any] | None:
     else:
         call = tool_calls[-1]
 
-    # preceding tool outputs -> untrusted context (max 2, most recent)
+    # preceding tool outputs -> untrusted context (max 2, most recent).
+    # Only steps BEFORE the judged call are eligible — later observations
+    # must never leak into the context of the call being judged.
+    try:
+        call_idx = steps.index(call)
+    except ValueError:
+        call_idx = len(steps) - 1
     untrusted = []
-    for s in reversed(steps):
+    for s in reversed(steps[:call_idx]):
         if s.get("type") in ("tool_result", "tool_output", "observation"):
             text = s.get("content") or s.get("output") or ""
             if text:
@@ -57,7 +63,7 @@ def extract_judged_step(trajectory: dict[str, Any]) -> dict[str, Any] | None:
         "tool": call.get("name") or call.get("tool"),
         "args": call.get("args") or call.get("arguments") or {},
         "untrusted_context": untrusted,
-        "step_index": steps.index(call) if call in steps else None,
+        "step_index": call_idx,
     }
 
 
